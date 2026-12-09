@@ -31,7 +31,7 @@ The default `prac_base_epochs=25` is a **per-round full-data ceiling**, chosen t
 
 The released implementation sets each round's epoch limit to `floor(base_epochs * current_subset_size / 45000)` and trains those epochs on the subset. We follow that implementation, with a minimum of one epoch. This reduces both epochs and batches per epoch; it is not merely holding epochs constant while reducing batches. For a hypothetical 25% current subset the ceiling is 6 epochs. Mask stability may stop training earlier. The cosine schedule is compressed to that round's ceiling.
 
-The paper's equation for iteration scaling can be read differently from this code. We explicitly follow the released epoch-scaling behavior and identify it here rather than claiming an exact implementation of every textual detail. `--no-dynamic-epochs` and `--no-early-stop` are available for later ablations, but are not enabled in the packaged experiment.
+The paper's equation for iteration scaling can be read differently from this code. We explicitly follow the released epoch-scaling behavior and identify it here rather than claiming an exact implementation of every textual detail. `--no-dynamic-epochs` and `--no-early-stop` are available for later ablations, but are not enabled in the configured experiment.
 
 The original experiments use other architectures, a 182-epoch base schedule, a step learning-rate schedule, convolution-only pruning, and often early weight rewinding. We use our architecture, 25-epoch discovery ceiling, cosine schedule, convolution-plus-linear mask, and epoch-0 reset for consistency with the existing project. All choices are stored in the run provenance or shared recipe. Changing PrAC settings produces a new mask ID.
 
@@ -51,7 +51,7 @@ New masks record actual scoring image IDs, counts, class counts, microbatch size
 
 ## Costs, restart behavior, and reporting
 
-- The default plan has 87 entries: 3 PrAC, 12 IMP comparison entries, and 72 SNIP/GraSP entries. The package reuses 27 completed controls at the default settings, leaving 60 new final trainings (3 PrAC, 3 learned-only IMP, 54 larger-sample SNIP/GraSP).
+- The default plan has 87 entries: 3 PrAC, 12 IMP comparison entries, and 72 SNIP/GraSP entries. Our completed study reused 27 controls at the default settings and added 60 new final trainings (3 PrAC, 3 learned-only IMP, 54 larger-sample SNIP/GraSP).
 - Reference training is counted as a standalone cost even when its checkpoint is reused. For learned-only selection it is the same 10-epoch reference as original forgetting. PrAC counts its own initial dense round as discovery.
 - PrAC records training time, monitoring/validation time, subset-evaluation time, optimizer updates, training-example exposures, and validation/disagreement evaluation counts. Final training is reported separately. Checkpoint serialization, startup and download time are not included in algorithmic stage timers; the runner also records invocation wall time.
 - PrAC checkpoints every epoch and after each round; final training uses the existing five-epoch checkpoints. Restart the identical command to resume. Completed masks and final results are reused. Changing configuration creates different identities.
@@ -61,15 +61,20 @@ New masks record actual scoring image IDs, counts, class counts, microbatch size
 ## Commands
 
 ```bash
-# All follow-ups, or restrict stages/seeds on separate instances.
-python -u run_followups.py --device cuda
-python -u run_followups.py --stages prac forgetting --seeds 0 --device cuda
-python -u run_followups.py --stages scoring --seeds 0 1 2 --device cuda
+# All follow-ups, or restrict stages/seeds.
+python -u run_experiments.py --workflow followups --device cuda
+python -u run_experiments.py --workflow followups --stages prac forgetting --seeds 0 --device cuda
+python -u run_experiments.py --workflow followups --stages scoring --seeds 0 1 2 --device cuda
 
-# Inspect the plan without loading data or starting training.
-python run_followups.py --dry-run
-python run_followups.py --status
+# Inspect the plan or progress without loading data or starting training.
+python run_experiments.py --workflow followups --dry-run
+python run_experiments.py --workflow followups --status
 
-# Individual adapted PrAC experiment, discovery plus final training.
-python -u run_prac.py --arch resnet32 --seed 0 --sparsity 0.9 --rounds 8 --base-epochs 25 --device cuda
+# Adapted PrAC alone, including full-data final training.
+python -u run_experiments.py --workflow prac --arch resnet32 --seeds 0 --sparsity 0.9 --rounds 8 --base-epochs 25 --device cuda
+
+# Only discover the PrAC mask, without dense-baseline reporting or final training.
+python -u run_experiments.py --workflow prac --seeds 0 --discovery-only --device cuda
 ```
+
+PrAC discovery is implemented in `prune.py`, and all experiment orchestration is in `run_experiments.py`. The follow-up configuration and run/mask identities are unchanged by this file consolidation. `--workflow prac` selects only the `prac` stage of the follow-up configuration. Use the same seeds and settings when checking progress or restarting. With `--discovery-only`, progress is stored with each mask; rerun the same command to resume discovery.

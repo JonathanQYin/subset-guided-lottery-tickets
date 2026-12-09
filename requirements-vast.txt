@@ -1,4 +1,0 @@
-# Keep the CUDA-compatible torch/torchvision already installed in the Vast image.
-numpy>=2,<3
-filelock>=3
-matplotlib>=3.8,<4

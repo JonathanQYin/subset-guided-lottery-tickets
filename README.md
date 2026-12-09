@@ -4,7 +4,7 @@ We study whether the choice of training images used during pruning can help unco
 
 The four Python entry points train a dense baseline, select discovery images, find a weight mask, and train the fixed mask on the full training partition. The sweep runner connects them and produces paired comparisons for each seed.
 
-The follow-up experiments add adapted PrAC discovery, learned-only forgetting selection, and larger SNIP/GraSP scoring samples. Run `python run_followups.py --dry-run` to inspect the plan. See [the protocol](docs/PRAC_PROTOCOL.md) for the methodological choices and [Vast.ai instructions](docs/VAST_FOLLOWUPS.md) for upload, launch, resume, and download commands. The original sweep settings and cache identities remain available.
+The follow-up experiments add adapted PrAC discovery, learned-only forgetting selection, and larger SNIP/GraSP scoring samples. All experiment workflows use `run_experiments.py`: select `--workflow sweep` (the default), `--workflow followups`, or `--workflow prac` for PrAC alone. See [the protocol](docs/PRAC_PROTOCOL.md) for methodological choices. Existing configurations and cache identities remain available.
 
 ## Numerical results
 
@@ -29,6 +29,27 @@ For a fresh clone, [create the project environment](#recreate-the-environment) f
 ```
 
 The example sweep configurations are in [configs/](configs/). The smoke configuration uses one dense epoch, two discovery updates, and one final epoch on the regular 45,000/5,000 train/validation split. Its accuracy is for checking the pipeline. For a research sweep, edit `DEFAULTS` in `run_experiments.py` or pass JSON overrides with `--config`. The default uses ResNet-32, seeds 0/1/2, three subset rules, full-data controls, one-shot magnitude and eight-round IMP, 80% weight sparsity, and 200 final epochs. Run with `--dry-run` to see the counts. Add `vgg19` to the architectures list for the CIFAR VGG-19 variant with batch normalization and a ten-class linear head.
+
+## One experiment runner
+
+```powershell
+# Original grid sweeps (existing commands and JSON configs still work).
+.\.venv\Scripts\python.exe run_experiments.py --config configs/resnet32_s0_full_sweep.json --dry-run
+
+# All follow-up comparisons, or only the SNIP/GraSP scoring-size experiment.
+.\.venv\Scripts\python.exe run_experiments.py --workflow followups --dry-run
+.\.venv\Scripts\python.exe run_experiments.py --workflow followups --stages scoring --seeds 0 --device cuda
+
+# PrAC alone: discovery followed by full-data final training.
+.\.venv\Scripts\python.exe run_experiments.py --workflow prac --seeds 0 --sparsity 0.9 --rounds 8 --base-epochs 25 --device cuda
+
+# Read the progress for the matching follow-up configuration.
+.\.venv\Scripts\python.exe run_experiments.py --workflow followups --seeds 0 --status
+```
+
+Follow-ups and PrAC read `configs/followups_resnet32.json` by default; `--config` selects another file. Passing that follow-up JSON also selects its workflow automatically. `--workflow prac` is the PrAC stage only; add `--discovery-only` to save masks without dense-baseline reporting or final training. Its implementation lives in `prune.py`. Use `--workflow NAME --help` for the options of each workflow. Keep the same configuration and overrides when resuming or checking progress.
+
+All regression tests are in `test_pipeline.py`; they use a small synthetic dataset, including PrAC interruption/resume checks and runner argument validation.
 
 ## Four independent commands
 

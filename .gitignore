@@ -29,3 +29,9 @@ __pycache__/
 !.env.example
 .DS_Store
 Thumbs.db
+
+# Keep local GPU-rental packaging and instructions out of the repository.
+/build_vast*.py
+/requirements-vast*.txt
+/VAST*.md
+/docs/VAST*.md
