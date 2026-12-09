@@ -66,12 +66,18 @@ def cluster(vectors, k, rng, iterations):
     return torch.tensor(chosen), groups
 
 
-def select(ctx, method="random", proportion=.2, epoch=10, difficulty="hard", iterations=15):
+def select(ctx, method="random", proportion=.2, epoch=10, difficulty="hard", iterations=15,
+           exclude_never_learned=False):
     if method not in METHODS or not 0 < proportion <= 1 or difficulty not in ("hard", "easy", "mixed"):
         raise ValueError("Invalid selector configuration")
     if (method != "random" and epoch < 1) or iterations < 1:
         raise ValueError("Reference epochs and clustering iterations must be positive")
+    if exclude_never_learned and method != "forgetting":
+        raise ValueError("--exclude-never-learned applies only to forgetting selection")
     spec = {"method": method, "fraction": proportion}
+    # Omit the default to preserve identities of all existing experiments.
+    if exclude_never_learned:
+        spec["exclude_never_learned"] = True
     if method != "random":
         spec["reference_epoch"] = epoch
     if method in SCORES:
@@ -113,7 +119,12 @@ def select(ctx, method="random", proportion=.2, epoch=10, difficulty="hard", ite
                     score = -stats["margin"][train] / stats["observations"][train].clamp_min(1)
                 else:
                     score = stats["forgot"][train].float()
-                    score[~stats["learned"][train]] = epoch + 1
+                    if not exclude_never_learned:
+                        score[~stats["learned"][train]] = epoch + 1
+                    details["raw_forgetting"] = stats["forgot"][train]
+                    details["ever_learned"] = stats["learned"][train]
+                    details["eligible"] = (stats["learned"][train] if exclude_never_learned
+                                           else torch.ones(len(train), dtype=torch.bool))
                 details["hardness"] = score
             selected, assignments = [], torch.empty_like(train)
             for c in range(10):
@@ -122,6 +133,12 @@ def select(ctx, method="random", proportion=.2, epoch=10, difficulty="hard", ite
                 rng = generator(ctx.recipe.seed + c)
                 if method in SCORES:
                     shuffled = ix[torch.randperm(len(ix), generator=rng)]
+                    # Shuffle the original pool first: preserve paired tie ordering.
+                    if exclude_never_learned:
+                        shuffled = shuffled[stats["learned"][train[shuffled]]]
+                        if len(shuffled) < k:
+                            raise ValueError(f"Class {c}: only {len(shuffled)} learned images for quota {k}; "
+                                             "use a later reference or a smaller subset fraction")
                     order = shuffled[torch.argsort(score[shuffled], descending=True, stable=True)]
                     if difficulty == "hard":
                         pick = order[:k]
@@ -160,9 +177,12 @@ def main():
     p.add_argument("--reference-epoch", "--reference-epochs", type=integer, default=10)
     p.add_argument("--difficulty", choices=("hard", "easy", "mixed"), default="hard")
     p.add_argument("--cluster-iterations", type=integer, default=15)
+    p.add_argument("--exclude-never-learned", action="store_true",
+                   help="For forgetting only: exclude images never correct by the reference epoch")
     args = p.parse_args()
     ctx = Experiment(from_args(args), args.root, args.data_dir, args.device)
-    print(select(ctx, args.method, args.subset_fraction, args.reference_epoch, args.difficulty, args.cluster_iterations))
+    print(select(ctx, args.method, args.subset_fraction, args.reference_epoch, args.difficulty,
+                 args.cluster_iterations, args.exclude_never_learned))
 
 
 if __name__ == "__main__":

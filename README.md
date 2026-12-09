@@ -4,13 +4,19 @@ We study whether the choice of training images used during pruning can help unco
 
 The four Python entry points train a dense baseline, select discovery images, find a weight mask, and train the fixed mask on the full training partition. The sweep runner connects them and produces paired comparisons for each seed.
 
+The follow-up experiments add adapted PrAC discovery, learned-only forgetting selection, and larger SNIP/GraSP scoring samples. Run `python run_followups.py --dry-run` to inspect the plan. See [the protocol](docs/PRAC_PROTOCOL.md) for the methodological choices and [Vast.ai instructions](docs/VAST_FOLLOWUPS.md) for upload, launch, resume, and download commands. The original sweep settings and cache identities remain available.
+
 ## Numerical results
 
-[Download the experiment accuracies (JSON)](results/experiment_accuracies.json) for all 628 saved CIFAR-10 validation measurements. The file includes overall accuracy, correct and evaluated image counts, and accuracy for each of the ten classes. It can be used independently of the notebooks and checkpoints.
+[Download the experiment accuracies (JSON)](results/experiment_accuracies.json) for the original 628 saved CIFAR-10 validation measurements. The file includes overall accuracy, correct and evaluated image counts, and accuracy for each of the ten classes. It can be used independently of the notebooks and checkpoints.
 
 - `sparse_runs` contains 616 research pruning results and three one-epoch smoke results. Filter by architecture, seed, subset fraction, sparsity, pruner, selector, and difficulty. Use `sweep_id` together with `run_id` to identify a measurement.
 - `dense_baselines` contains six 200-epoch research baselines, two 10-epoch timing benchmarks, and one smoke baseline.
 - `sweep_summaries` gives each pruner's mean subset accuracy and the available random, full-data, or data-free controls. Accuracy fields are percentages. Subset fraction and sparsity use the 0–1 scale.
+
+[Follow-up numerical results (JSON)](results/followup_results.json) contains 87 unique ResNet-32 entries across seeds 0, 1, and 2: 60 new experiments plus 27 historical controls. It includes adapted PrAC, learned-only forgetting, and SNIP/GraSP scoring-size comparisons, with final overall/per-class metrics, configurations, and compact PrAC round records. These controls overlap the original export; do not add the two counts as independent experiments.
+
+The executed follow-up sections in [the sweep notebook](results/sweep_comparison.ipynb#followup-results) and [the IMP notebook](results/imp_comparison.ipynb#followup-results) read this JSON without checkpoints or raw runs. Each section has its own setup cell and exports its figures as PNG and PDF under `results/followup_figures/`. Earlier sections retain their original data requirements.
 
 ## Run the pipeline
 

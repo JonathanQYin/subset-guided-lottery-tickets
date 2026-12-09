@@ -140,6 +140,7 @@ def discover(ctx, subset=None, method="magnitude", sparsity=.8, updates=None,
         total = sum(m.numel() for m in masks.values())
         goal = max(1, round(total * (1 - sparsity)))
         history = []
+        scoring_record = None
         if method == "synflow":
             model.double().eval()
             with torch.no_grad():
@@ -170,6 +171,10 @@ def discover(ctx, subset=None, method="magnitude", sparsity=.8, updates=None,
                 scores = {k: (v.weight.detach() * v.weight.grad).abs() for k, v in layers.items()}
             else:
                 batch_ids = score_examples(ids, ctx.images.labels, score_count, ctx.recipe.seed)
+                scoring_record = {"ids": batch_ids.tolist(), "ids_digest": digest(batch_ids.tolist()),
+                                  "count": len(batch_ids), "microbatch_size": min(ctx.recipe.batch_size, 64),
+                                  "passes": 2 if method == "grasp" else 1,
+                                  "class_counts": ctx.images.labels[batch_ids].bincount(minlength=10).tolist()}
                 scores = data_scores(ctx, model, batch_ids, method)
             target = round(total * (goal / total) ** (step / count)) if step < count else goal
             masks = exact_keep(scores, masks, target)
@@ -194,6 +199,8 @@ def discover(ctx, subset=None, method="magnitude", sparsity=.8, updates=None,
                 "hardware": torch.cuda.get_device_name(ctx.device) if ctx.device.type == "cuda" else "cpu",
                 "per_layer": per_layer, "rounds": history, "eligible": total, "surviving": surviving,
                 "actual_sparsity": 1 - surviving / total, "cost": costs}
+        if scoring_record is not None:
+            meta["scoring"] = scoring_record
         save(path.with_name("summary.json"), meta)
         save(path, {**meta, "masks": masks})
     return path

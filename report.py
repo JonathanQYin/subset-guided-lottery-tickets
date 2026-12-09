@@ -72,6 +72,8 @@ def summarize(out, results, dense, root, cover):
         row = {"run": r["run"], "architecture": recipe["arch"], "seed": recipe["seed"],
                "partition": r["partition"], "selector": tag, "fraction": spec.get("fraction"),
                "difficulty": spec.get("difficulty"), "reference_epoch": spec.get("reference_epoch"),
+               "exclude_never_learned": spec.get("exclude_never_learned", False),
+               "score_examples": pr.get("score_examples"),
                "pruner": pr["method"], "target_sparsity": pr["sparsity"], "actual_sparsity": r["actual_sparsity"],
                "final_epochs": r["epochs"], "accuracy": acc,
                "delta_dense_pp": 100 * (acc - base["metrics"]["accuracy"]) if base else None,

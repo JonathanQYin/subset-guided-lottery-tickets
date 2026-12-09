@@ -22,6 +22,7 @@ DEFAULTS = {
     "discovery_full_epochs": 40, "discovery_updates": None, "full_discovery_updates": None,
     "score_examples": 256, "synflow_iterations": 100, "include_full": True,
     "coverage": False, "coverage_epoch": 10,
+    "exclude_never_learned": False,
 }
 
 
@@ -83,7 +84,8 @@ def run(cfg, root, data_dir, device="auto", test=False, dry_run=False):
                 subset = None
                 if src in unique_subsets:
                     if src not in subsets:
-                        path = select(ctx, method, fraction, epoch or 10, difficulty or "hard", cfg["cluster_iterations"])
+                        path = select(ctx, method, fraction, epoch or 10, difficulty or "hard", cfg["cluster_iterations"],
+                                      cfg["exclude_never_learned"] and method == "forgetting")
                         subsets[src] = read(path)
                     subset = subsets[src]
                     if cfg["coverage"] and subset["id"] not in cover:
@@ -116,6 +118,9 @@ def main():
     p.add_argument("--sparsity", dest="sparsities", type=float, nargs="+", metavar="S",
                    help="Weight sparsity level(s) in [0, 1), overriding the JSON sparsities")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--score-examples", type=int, help="Override the SNIP/GraSP scoring sample count")
+    p.add_argument("--exclude-never-learned", action="store_true",
+                   help="Exclude never-learned images from forgetting selectors")
     p.add_argument("--test", action="store_true", help="Evaluate fixed configurations on held-out test data")
     p.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     p.add_argument("--root", type=Path, default=HOME / "runs")
@@ -129,6 +134,12 @@ def main():
         overrides["fractions"] = args.fractions
     if args.sparsities is not None:
         overrides["sparsities"] = args.sparsities
+    if args.score_examples is not None:
+        if args.score_examples < 1:
+            p.error("--score-examples must be positive")
+        overrides["score_examples"] = args.score_examples
+    if args.exclude_never_learned:
+        overrides["exclude_never_learned"] = True
     run(DEFAULTS | overrides, args.root, args.data_dir, args.device, args.test, args.dry_run)
 
 
